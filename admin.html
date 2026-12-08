@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>لوحة تحكم هاي بي ستور</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .admin-body{background:#f1f0f6;min-height:100vh}
+  .login-box{max-width:420px;margin:8vh auto;background:#fff;border-radius:20px;padding:2.2rem;box-shadow:var(--shadow)}
+  .admin-layout{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+  .sidebar{background:var(--text);color:#cbd0e0;padding:1.5rem 0}
+  .sidebar .brand{padding:0 1.3rem 1.3rem;color:#fff;font-weight:800;font-size:1.15rem;border-bottom:1px solid #3a3750;margin-bottom:1rem}
+  .sidebar a{display:block;padding:.75rem 1.3rem;color:#cbd0e0;font-weight:600}
+  .sidebar a.active,.sidebar a:hover{background:rgba(139,92,246,.25);color:#fff;border-inline-start:4px solid var(--primary-2)}
+  .admin-main{padding:2rem}
+  .stat-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-bottom:1.5rem}
+  .stat-card{background:#fff;border-radius:var(--radius);padding:1.3rem;box-shadow:var(--shadow)}
+  .stat-card .num{font-size:1.8rem;font-weight:800;color:var(--primary)}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+  th,td{padding:.75rem .9rem;text-align:right;border-bottom:1px solid #f0f0f5;font-size:.92rem;vertical-align:top}
+  th{background:#faf9fd;font-weight:800}
+  tr:hover td{background:#fbfaff}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-start;justify-content:center;z-index:100;padding:3vh 1rem;overflow:auto}
+  .modal.open{display:flex}
+  .modal-card{background:#fff;border-radius:20px;padding:1.8rem;width:min(680px,100%)}
+  .tabs-bar{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.3rem}
+  .tabs-bar button{background:#fff;border:1.5px solid #e2e2ee;border-radius:999px;padding:.5rem 1.2rem;font-weight:700}
+  .tabs-bar button.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+  .img-preview{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem}
+  .img-preview img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid #ddd}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+  .form-grid .full{grid-column:1/-1}
+  .lock-msg{background:#fef3c7;border:1px solid #f59e0b;color:#92400e;border-radius:12px;padding:.8rem;margin:.8rem 0;font-weight:600}
+  @media(max-width:800px){.admin-layout{grid-template-columns:1fr}.sidebar{display:flex;overflow:auto;padding:.5rem}.sidebar .brand{display:none}.sidebar a{white-space:nowrap;padding:.5rem .9rem}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="admin-body">
+
+<!-- ==================== تسجيل الدخول ==================== -->
+<div id="loginView" class="login-box">
+  <div style="text-align:center;margin-bottom:1.2rem">
+    <div style="font-size:2.6rem">🛍️</div>
+    <h2>لوحة تحكم هاي بي ستور</h2>
+    <p style="color:var(--muted);font-size:.9rem">منطقة خاصة بالإدارة فقط</p>
+  </div>
+  <div id="lockMsg" class="lock-msg" style="display:none"></div>
+  <form id="loginForm">
+    <label>البريد الإلكتروني</label>
+    <input type="email" name="email" required autocomplete="username">
+    <label style="margin-top:.7rem">كلمة المرور</label>
+    <input type="password" name="password" required autocomplete="current-password">
+    <button class="btn btn-primary" style="width:100%;margin-top:1.2rem" id="loginBtn">دخول</button>
+  </form>
+  <p id="loginErr" style="color:var(--danger);font-size:.88rem;margin-top:.7rem;text-align:center"></p>
+</div>
+
+<!-- ==================== لوحة التحكم ==================== -->
+<div id="dashView" class="admin-layout" style="display:none">
+  <aside class="sidebar">
+    <div class="brand">🛍️ هاي بي ستور</div>
+    <a data-tab="stats" class="active" onclick="showTab('stats',this)">📊 الإحصائيات</a>
+    <a data-tab="products" onclick="showTab('products',this)">📦 المنتجات</a>
+    <a data-tab="categories" onclick="showTab('categories',this)">🗂 التصنيفات</a>
+    <a data-tab="orders" onclick="showTab('orders',this)">🧾 الطلبات</a>
+    <a data-tab="settings" onclick="showTab('settings',this)">⚙️ إعدادات المتجر</a>
+    <a data-tab="security" onclick="showTab('security',this)">🔐 الأمان</a>
+    <a href="index.html" target="_blank">🌐 زيارة المتجر</a>
+    <a onclick="logout()" style="cursor:pointer;color:#fca5a5">🚪 تسجيل الخروج</a>
+  </aside>
+  <main class="admin-main">
+
+    <div id="tab-stats" class="tab-panel">
+      <h2 style="margin-bottom:1.2rem">الإحصائيات</h2>
+      <div class="stat-cards">
+        <div class="stat-card"><div>إجمالي المنتجات</div><div class="num" id="stProducts">—</div></div>
+        <div class="stat-card"><div>إجمالي الطلبات</div><div class="num" id="stOrders">—</div></div>
+        <div class="stat-card"><div>طلبات جديدة</div><div class="num" id="stNew">—</div></div>
+        <div class="stat-card"><div>إجمالي المبيعات</div><div class="num" id="stRevenue">—</div></div>
+      </div>
+    </div>
+
+    <div id="tab-products" class="tab-panel" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+        <h2>المنتجات</h2>
+        <button class="btn btn-primary btn-sm" onclick="openProductModal()">+ منتج جديد</button>
+      </div>
+      <div style="overflow-x:auto"><table><thead><tr>
+        <th>الصورة</th><th>الاسم</th><th>التصنيف</th><th>السعر</th><th>المخزون</th><th>الحالة</th><th></th>
+      </tr></thead><tbody id="productsTbody"></tbody></table></div>
+    </div>
+
+    <div id="tab-categories" class="tab-panel" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+        <h2>التصنيفات</h2>
+        <button class="btn btn-primary btn-sm" onclick="openCatModal()">+ تصنيف جديد</button>
+      </div>
+      <table><thead><tr><th>الاسم</th><th>الرابط (slug)</th><th>الترتيب</th><th></th></tr></thead>
+      <tbody id="catsTbody"></tbody></table>
+    </div>
+
+    <div id="tab-orders" class="tab-panel" style="display:none">
+      <h2 style="margin-bottom:1rem">الطلبات</h2>
+      <div style="overflow-x:auto"><table><thead><tr>
+        <th>التاريخ</th><th>العميل</th><th>المنتجات</th><th>الإجمالي</th><th>الحالة</th><th></th>
+      </tr></thead><tbody id="ordersTbody"></tbody></table></div>
+    </div>
+
+    <div id="tab-settings" class="tab-panel" style="display:none">
+      <h2 style="margin-bottom:1rem">إعدادات المتجر</h2>
+      <div class="content-card">
+        <div class="form-grid">
+          <div><label>اسم المتجر</label><input id="set_store_name"></div>
+          <div><label>العملة</label><input id="set_currency" placeholder="ر.ي"></div>
+          <div><label>رقم واتساب المتجر (بصيغة دولية بدون +)</label><input id="set_whatsapp" placeholder="967781240044"></div>
+          <div><label>رقم الهاتف الظاهر</label><input id="set_phone"></div>
+          <div class="full"><label>وصف المتجر</label><textarea id="set_description" rows="3"></textarea></div>
+          <div><label>العنوان</label><input id="set_address"></div>
+          <div><label>البريد الإلكتروني</label><input id="set_email"></div>
+          <div><label>فيسبوك</label><input id="set_facebook" placeholder="https://..."></div>
+          <div><label>إنستغرام</label><input id="set_instagram"></div>
+          <div><label>تيك توك</label><input id="set_tiktok"></div>
+          <div><label>إكس (تويتر)</label><input id="set_twitter"></div>
+          <div class="full"><label>شعار المتجر</label>
+            <input type="file" id="logoFile" accept="image/*">
+            <div id="logoPreview" style="margin-top:.4rem"></div>
+          </div>
+        </div>
+        <button class="btn btn-primary" style="margin-top:1.2rem" onclick="saveSettings()">💾 حفظ الإعدادات</button>
+        <p id="settingsMsg" style="color:var(--success);margin-top:.6rem"></p>
+      </div>
+    </div>
+
+    <div id="tab-security" class="tab-panel" style="display:none">
+      <h2 style="margin-bottom:1rem">الأمان وبيانات الاعتماد</h2>
+      <div class="content-card" style="max-width:560px;margin-bottom:1.5rem">
+        <h3 style="margin-bottom:.8rem">🔑 تغيير كلمة المرور</h3>
+        <label>كلمة المرور الحالية</label><input type="password" id="pwCurrent">
+        <label style="margin-top:.7rem">كلمة المرور الجديدة (٨ أحرف على الأقل)</label><input type="password" id="pwNew">
+        <button class="btn btn-primary" style="margin-top:1rem" onclick="changePassword()">تحديث كلمة المرور</button>
+        <p id="pwMsg" style="margin-top:.6rem;font-size:.9rem"></p>
+      </div>
+      <div class="content-card" style="max-width:560px">
+        <h3 style="margin-bottom:.7rem">🗄 بيانات اعتماد قاعدة البيانات</h3>
+        <p style="color:var(--muted);font-size:.92rem">
+          مفاتيح قاعدة البيانات تُدير من لوحة Supabase فقط (Settings → API) ولأسباب أمنية
+          <strong>لا تُعرض أبدًا داخل هذه اللوحة</strong>. عند تدوير المفاتيح (Rotate Keys) هناك:
+        </p>
+        <ul style="margin:.7rem 1.2rem 0;font-size:.9rem;color:var(--muted)">
+          <li><strong>anon key</strong>: يجب تحديثه في ملف <code>js/config.js</code> ثم إعادة رفع الملفات (عملية دقيقة واحدة).</li>
+          <li><strong>service_role key</strong>: سر خالص يبقى في الخادم (Edge Function) ولا يوضع في الواجهة أبدًا.</li>
+          <li>كلمة مرور حساب قاعدة البيانات تُغير من إعدادات المشروع ولا علاقة لها بكلمة مرور دخولك هنا.</li>
+        </ul>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- نافذة منتج -->
+<div class="modal" id="productModal"><div class="modal-card">
+  <h3 style="margin-bottom:1rem" id="pmTitle">منتج جديد</h3>
+  <input type="hidden" id="p_id">
+  <div class="form-grid">
+    <div class="full"><label>اسم المنتج *</label><input id="p_name"></div>
+    <div class="full"><label>الوصف</label><textarea id="p_description" rows="3"></textarea></div>
+    <div><label>السعر (قبل الخصم) *</label><input id="p_price" type="number" min="0" step="0.01"></div>
+    <div><label>سعر الخصم (اتركه فارغًا إن لم يوجد)</label><input id="p_sale_price" type="number" min="0" step="0.01"></div>
+    <div><label>التصنيف</label><select id="p_category"></select></div>
+    <div><label>الكمية بالمخزون</label><input id="p_stock" type="number" min="0" value="0"></div>
+    <div><label>الألوان (افصل بينها بفاصلة)</label><input id="p_colors" placeholder="أسود، أبيض، أحمر"></div>
+    <div><label>المقاسات (افصل بينها بفاصلة)</label><input id="p_sizes" placeholder="S, M, L, XL"></div>
+    <div class="full"><label>صور المنتج (يمكن اختيار أكثر من صورة)</label>
+      <input type="file" id="p_images" accept="image/*" multiple>
+      <div class="img-preview" id="p_imgPreview"></div>
+    </div>
+    <label><input type="checkbox" id="p_featured" style="width:auto"> ⭐ منتج مميز (الأكثر مبيعًا)</label>
+    <label><input type="checkbox" id="p_isnew" style="width:auto"> ✨ منتج جديد</label>
+    <label><input type="checkbox" id="p_active" style="width:auto" checked> ✅ ظاهر في المتجر</label>
+  </div>
+  <div style="display:flex;gap:.7rem;margin-top:1.3rem">
+    <button class="btn btn-primary" onclick="saveProduct()">💾 حفظ</button>
+    <button class="btn" style="background:#e5e7eb;color:#111" onclick="closeModal('productModal')">إلغاء</button>
+  </div>
+</div></div>
+
+<!-- نافذة تصنيف -->
+<div class="modal" id="catModal"><div class="modal-card" style="width:min(440px,100%)">
+  <h3 style="margin-bottom:1rem" id="cmTitle">تصنيف جديد</h3>
+  <input type="hidden" id="c_id">
+  <label>اسم التصنيف *</label><input id="c_name">
+  <label style="margin-top:.7rem">الرابط (slug بالإنجليزية) *</label><input id="c_slug" placeholder="clothes">
+  <label style="margin-top:.7rem">الترتيب</label><input id="c_sort" type="number" value="0">
+  <div style="display:flex;gap:.7rem;margin-top:1.3rem">
+    <button class="btn btn-primary" onclick="saveCategory()">💾 حفظ</button>
+    <button class="btn" style="background:#e5e7eb;color:#111" onclick="closeModal('catModal')">إلغاء</button>
+  </div>
+</div></div>
+
+<script src="js/config.js"></script>
+<script>
+/* ==================== الدخول المحمي عبر Edge Function ==================== */
+const EDGE_URL = SUPABASE_URL.replace(".supabase.co", ".functions.supabase.co") + "/login";
+let lockTimer = null;
+
+async function checkSession() {
+  const { data: { session } } = await supa.auth.getSession();
+  if (session) return enterDash(session);
+  document.getElementById("loginView").style.display = "block";
+}
+document.getElementById("loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById("loginBtn");
+  const err = document.getElementById("loginErr");
+  err.textContent = ""; hideLock();
+  btn.disabled = true; btn.textContent = "جارٍ التحقق...";
+  try {
+    const f = new FormData(e.target);
+    const res = await fetch(EDGE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: f.get("email"), password: f.get("password") }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (data.retry_after_seconds) showLock(data.retry_after_seconds);
+      else err.textContent = data.error || "فشل تسجيل الدخول";
+      return;
+    }
+    await supa.auth.setSession(data.session);
+    enterDash(data.session);
+  } catch {
+    err.textContent = "تعذر الاتصال بالخادم، حاول مجددًا";
+  } finally {
+    btn.disabled = false; btn.textContent = "دخول";
+  }
+};
+function showLock(sec) {
+  const el = document.getElementById("lockMsg");
+  el.style.display = "block";
+  const tick = () => {
+    el.textContent = "⏳ يرجى الانتظار " + Math.max(1, Math.ceil(sec / 60)) + " دقيقة (" + sec + " ثانية) قبل إعادة المحاولة.";
+    if (sec-- <= 0) hideLock();
+  };
+  tick(); clearInterval(lockTimer); lockTimer = setInterval(tick, 1000);
+}
+function hideLock() { document.getElementById("lockMsg").style.display = "none"; clearInterval(lockTimer); }
+async function logout() { await supa.auth.signOut(); location.reload(); }
+
+/* ==================== اللوحة ==================== */
+const cur = () => SETTINGS.currency || "ر.ي";
+let CATS = [], pendingImages = [], existingImages = [];
+
+async function enterDash() {
+  document.getElementById("loginView").style.display = "none";
+  document.getElementById("dashView").style.display = "grid";
+  await loadSettingsAdmin();
+  fillSettingsForm();
+  loadStats(); loadProducts(); loadCats(); loadOrders();
+}
+
+function showTab(name, el) {
+  document.querySelectorAll(".tab-panel").forEach(p => p.style.display = "none");
+  document.getElementById("tab-" + name).style.display = "block";
+  document.querySelectorAll(".sidebar a[data-tab]").forEach(a => a.classList.remove("active"));
+  el.classList.add("active");
+  if (name === "stats") loadStats();
+  if (name === "orders") loadOrders();
+}
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+/* ---------- إحصائيات ---------- */
+async function loadStats() {
+  const [{ count: pc }, { count: oc }, { count: nc }] = await Promise.all([
+    supa.from("products").select("*", { count: "exact", head: true }),
+    supa.from("orders").select("*", { count: "exact", head: true }),
+    supa.from("orders").select("*", { count: "exact", head: true }).eq("status", "جديد"),
+  ]);
+  const { data: rev } = await supa.from("orders").select("total").neq("status", "ملغي");
+  stProducts.textContent = pc ?? 0; stOrders.textContent = oc ?? 0; stNew.textContent = nc ?? 0;
+  stRevenue.textContent = (rev || []).reduce((s, r) => s + Number(r.total), 0).toLocaleString("ar-YE") + " " + cur();
+}
+
+/* ---------- المنتجات ---------- */
+async function loadProducts() {
+  const { data } = await supa.from("products").select("*, categories(name)").order("created_at", { ascending: false });
+  productsTbody.innerHTML = (data || []).map(p => `
+    <tr>
+      <td>${p.images?.[0] ? `<img src="${p.images[0]}" style="width:48px;height:48px;object-fit:cover;border-radius:8px">` : "—"}</td>
+      <td><strong>${esc(p.name)}</strong>${p.sale_price != null ? `<br><span style="color:var(--danger);font-size:.78rem">خصم ${Math.round((1-p.sale_price/p.price)*100)}%</span>` : ""}</td>
+      <td>${p.categories?.name || "—"}</td>
+      <td>${Number(p.sale_price ?? p.price).toLocaleString()} ${cur()}${p.sale_price != null ? `<br><s style="color:var(--muted);font-size:.8rem">${Number(p.price).toLocaleString()}</s>` : ""}</td>
+      <td>${p.stock}</td>
+      <td>${p.active ? "✅" : "⏸"} ${p.is_featured ? "⭐" : ""} ${p.is_new ? "✨" : ""}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-sm btn-primary" onclick="editProduct('${p.id}')">تعديل</button>
+        <button class="btn btn-sm btn-danger" onclick="delProduct('${p.id}')">حذف</button>
+      </td>
+    </tr>`).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--muted)">لا توجد منتجات</td></tr>`;
+}
+async function openProductModal() {
+  await fillCatSelect();
+  pmTitle.textContent = "منتج جديد";
+  ["p_id","p_name","p_description","p_sale_price","p_colors","p_sizes"].forEach(i => document.getElementById(i).value = "");
+  p_price.value = ""; p_stock.value = 0; p_featured.checked = false; p_isnew.checked = false; p_active.checked = true;
+  pendingImages = []; existingImages = []; p_imgPreview.innerHTML = ""; p_images.value = "";
+  document.getElementById("productModal").classList.add("open");
+}
+async function fillCatSelect() {
+  const { data } = await supa.from("categories").select("*").order("sort_order");
+  CATS = data || [];
+  p_category.innerHTML = CATS.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+}
+p_images.onchange = async (e) => {
+  for (const file of e.target.files) {
+    const url = URL.createObjectURL(file);
+    existingImages.push(url);
+    p_imgPreview.insertAdjacentHTML("beforeend", `<img src="${url}" title="صورة جديدة">`);
+    pendingImages.push(file);
+  }
+};
+async function uploadImages(files) {
+  const urls = [];
+  for (const f of files) {
+    const path = Date.now() + "_" + Math.random().toString(36).slice(2) + "_" + f.name.replace(/[^\w.\-]/g, "_");
+    const { error } = await supa.storage.from("product-images").upload(path, f);
+    if (error) throw new Error("فشل رفع صورة: " + error.message);
+    urls.push(supa.storage.from("product-images").getPublicUrl(path).data.publicUrl);
+  }
+  return urls;
+}
+async function saveProduct() {
+  try {
+    const id = p_id.value;
+    const uploaded = await uploadImages(pendingImages);
+    const payload = {
+      name: p_name.value.trim(), description: p_description.value.trim(),
+      price: Number(p_price.value || 0),
+      sale_price: p_sale_price.value ? Number(p_sale_price.value) : null,
+      category_id: p_category.value || null,
+      stock: Math.max(0, parseInt(p_stock.value || 0)),
+      colors: p_colors.value.split(/[،,]/).map(s => s.trim()).filter(Boolean),
+      sizes: p_sizes.value.split(/[،,]/).map(s => s.trim()).filter(Boolean),
+      is_featured: p_featured.checked, is_new: p_isnew.checked, active: p_active.checked,
+    };
+    if (!payload.name || payload.price <= 0) return alert("أدخل اسم المنتج وسعرًا صحيحًا");
+    if (payload.sale_price != null && payload.sale_price >= payload.price) return alert("سعر الخصم يجب أن يكون أقل من السعر الأصلي");
+    if (id) {
+      // الاحتفاظ بالصور القديمة + إضافة الجديدة
+      const { data: old } = await supa.from("products").select("images").eq("id", id).single();
+      payload.images = [...(old?.images || []), ...uploaded];
+      const { error } = await supa.from("products").update(payload).eq("id", id);
+      if (error) throw error;
+    } else {
+      payload.images = uploaded;
+      const { error } = await supa.from("products").insert(payload);
+      if (error) throw error;
+    }
+    closeModal("productModal"); loadProducts();
+  } catch (e) { alert(e.message); }
+}
+async function editProduct(id) {
+  await fillCatSelect();
+  const { data: p } = await supa.from("products").select("*").eq("id", id).single();
+  if (!p) return;
+  pmTitle.textContent = "تعديل: " + p.name;
+  p_id.value = p.id; p_name.value = p.name; p_description.value = p.description || "";
+  p_price.value = p.price; p_sale_price.value = p.sale_price ?? ""; p_stock.value = p.stock;
+  p_category.value = p.category_id || ""; p_colors.value = (p.colors || []).join("، "); p_sizes.value = (p.sizes || []).join("، ");
+  p_featured.checked = p.is_featured; p_isnew.checked = p.is_new; p_active.checked = p.active;
+  pendingImages = []; p_images.value = "";
+  p_imgPreview.innerHTML = (p.images || []).map(u => `<img src="${u}">`).join("");
+  document.getElementById("productModal").classList.add("open");
+}
+async function delProduct(id) {
+  if (!confirm("حذف هذا المنتج نهائيًا؟")) return;
+  const { error } = await supa.from("products").delete().eq("id", id);
+  if (error) alert(error.message); else loadProducts();
+}
+
+/* ---------- التصنيفات ---------- */
+async function loadCats() {
+  const { data } = await supa.from("categories").select("*").order("sort_order");
+  CATS = data || [];
+  catsTbody.innerHTML = CATS.map(c => `
+    <tr><td><strong>${esc(c.name)}</strong></td><td>${esc(c.slug)}</td><td>${c.sort_order}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-sm btn-primary" onclick="editCat('${c.id}')">تعديل</button>
+      <button class="btn btn-sm btn-danger" onclick="delCat('${c.id}')">حذف</button></td></tr>`).join("")
+    || `<tr><td colspan="4" style="text-align:center;color:var(--muted)">لا توجد تصنيفات</td></tr>`;
+}
+function openCatModal() { cmTitle.textContent = "تصنيف جديد"; c_id.value = ""; c_name.value = ""; c_slug.value = ""; c_sort.value = 0; document.getElementById("catModal").classList.add("open"); }
+function editCat(id) {
+  const c = CATS.find(x => x.id === id); if (!c) return;
+  cmTitle.textContent = "تعديل: " + c.name; c_id.value = c.id; c_name.value = c.name; c_slug.value = c.slug; c_sort.value = c.sort_order;
+  document.getElementById("catModal").classList.add("open");
+}
+async function saveCategory() {
+  const payload = { name: c_name.value.trim(), slug: c_slug.value.trim(), sort_order: parseInt(c_sort.value || 0) };
+  if (!payload.name || !payload.slug) return alert("أدخل الاسم والرابط");
+  const q = c_id.value ? supa.from("categories").update(payload).eq("id", c_id.value) : supa.from("categories").insert(payload);
+  const { error } = await q;
+  if (error) return alert(error.message);
+  closeModal("catModal"); loadCats();
+}
+async function delCat(id) {
+  if (!confirm("حذف التصنيف؟ (لن تُحذف منتجاته)")) return;
+  const { error } = await supa.from("categories").delete().eq("id", id);
+  if (error) alert(error.message); else loadCats();
+}
+
+/* ---------- الطلبات ---------- */
+const STATUS = ["جديد","قيد التجهيز","تم الشحن","مكتمل","ملغي"];
+async function loadOrders() {
+  const { data: orders } = await supa.from("orders").select("*").order("created_at", { ascending: false }).limit(100);
+  const { data: items } = await supa.from("order_items").select("*");
+  ordersTbody.innerHTML = (orders || []).map(o => {
+    const its = (items || []).filter(i => i.order_id === o.id);
+    return `<tr>
+      <td style="white-space:nowrap">${new Date(o.created_at).toLocaleDateString("ar-YE")}<br><small style="color:var(--muted)">#${o.id.slice(0,8)}</small></td>
+      <td><strong>${esc(o.customer_name)}</strong><br><a data-wa-order href="https://wa.me/${normPhone(o.phone)}" target="_blank" style="color:var(--primary)">${esc(o.phone)}</a><br><small style="color:var(--muted)">${esc(o.city)} ${esc(o.address)}</small>${o.notes ? `<br><small>📝 ${esc(o.notes)}</small>` : ""}</td>
+      <td>${its.map(i => `${esc(i.product_name)} × ${i.quantity}${i.color ? " (" + esc(i.color) + ")" : ""}${i.size ? " [" + esc(i.size) + "]" : ""}`).join("<br>")}</td>
+      <td><strong>${Number(o.total).toLocaleString()} ${cur()}</strong></td>
+      <td><select onchange="setStatus('${o.id}', this.value)">${STATUS.map(s => `<option ${s===o.status?"selected":""}>${s}</option>`).join("")}</select></td>
+      <td></td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--muted)">لا توجد طلبات بعد</td></tr>`;
+}
+function normPhone(p) {
+  let d = String(p || "").replace(/\D/g, "");
+  if (d.startsWith("967")) return d;
+  if (d.startsWith("00967")) return d.slice(2);
+  if (d.startsWith("0")) d = d.slice(1);
+  return "967" + d;
+}
+async function setStatus(id, status) {
+  const { error } = await supa.from("orders").update({ status }).eq("id", id);
+  if (error) alert(error.message); else loadStats();
+}
+
+/* ---------- الإعدادات ---------- */
+async function loadSettingsAdmin() {
+  const { data } = await supa.from("store_settings").select("key,value");
+  SETTINGS = Object.fromEntries((data || []).map(r => [r.key, r.value]));
+}
+function fillSettingsForm() {
+  ["store_name","currency","whatsapp","phone","description","address","email","facebook","instagram","tiktok","twitter"]
+    .forEach(k => { const el = document.getElementById("set_" + k); if (el) el.value = SETTINGS[k] || ""; });
+  if (SETTINGS.logo_url) logoPreview.innerHTML = `<img src="${SETTINGS.logo_url}" style="width:70px;border-radius:10px">`;
+}
+logoFile.onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const path = "logo_" + Date.now() + "_" + f.name.replace(/[^\w.\-]/g, "_");
+  const { error } = await supa.storage.from("product-images").upload(path, f, { upsert: true });
+  if (error) return alert(error.message);
+  SETTINGS.logo_url = supa.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+  logoPreview.innerHTML = `<img src="${SETTINGS.logo_url}" style="width:70px;border-radius:10px">`;
+};
+async function saveSettings() {
+  const keys = ["store_name","currency","whatsapp","phone","description","address","email","facebook","instagram","tiktok","twitter"];
+  const rows = keys.map(k => ({ key: k, value: document.getElementById("set_" + k).value.trim() }));
+  if (SETTINGS.logo_url) rows.push({ key: "logo_url", value: SETTINGS.logo_url });
+  const { error } = await supa.from("store_settings").upsert(rows, { onConflict: "key" });
+  settingsMsg.textContent = error ? "حدث خطأ: " + error.message : "✅ تم حفظ الإعدادات بنجاح";
+}
+
+/* ---------- الأمان: تغيير كلمة المرور ---------- */
+async function changePassword() {
+  const msg = document.getElementById("pwMsg");
+  const newPw = pwNew.value;
+  if (newPw.length < 8) { msg.style.color = "var(--danger)"; msg.textContent = "كلمة المرور الجديدة قصيرة (٨ أحرف على الأقل)"; return; }
+  const { error } = await supa.auth.updateUser({ password: newPw });
+  if (error) {
+    msg.style.color = "var(--danger)";
+    msg.textContent = "تعذر التحديث: " + (error.message.includes("reauthenticate") ? "انتهت الجلسة، سجّل الخروج والدخول مجددًا ثم حاول." : error.message);
+  } else {
+    msg.style.color = "var(--success)"; msg.textContent = "✅ تم تغيير كلمة المرور بنجاح"; pwNew.value = ""; pwCurrent.value = "";
+  }
+}
+
+const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+checkSession();
+</script>
+</body></html>

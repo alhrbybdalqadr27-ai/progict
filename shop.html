@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المنتجات | هاي بي ستور</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<header class="site" id="siteHeader"></header>
+
+<div class="page-hero"><div class="container"><h1>جميع المنتجات 🛍️</h1><p>تصفح تشكيلتنا الكاملة</p></div></div>
+<section><div class="container">
+  <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1.5rem;align-items:center">
+    <select id="catFilter" style="width:auto"><option value="">كل التصنيفات</option></select>
+    <select id="sortFilter" style="width:auto">
+      <option value="new">الأحدث</option>
+      <option value="cheap">السعر: من الأقل</option>
+      <option value="exp">السعر: من الأعلى</option>
+    </select>
+    <span id="countInfo" style="color:var(--muted)"></span>
+  </div>
+  <div class="products-grid" id="grid"></div>
+</div></section>
+<footer id="siteFooter"></footer>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+let ALL = [];
+document.addEventListener("DOMContentLoaded", async () => {
+  const params = new URLSearchParams(location.search);
+  const cats = await fetchCategories();
+  const sel = document.getElementById("catFilter");
+  cats.forEach(c => sel.insertAdjacentHTML("beforeend", `<option value="${c.id}">${esc(c.name)}</option>`));
+  if (params.get("cat")) sel.value = params.get("cat");
+  ALL = await fetchProducts({search: params.get("q") || undefined, onSale: params.get("sale") ? true : undefined});
+  if (params.get("q")) document.querySelector(".searchbox input").value = params.get("q");
+  render();
+  sel.onchange = render;
+  document.getElementById("sortFilter").onchange = render;
+});
+function render() {
+  let list = ALL;
+  const cat = document.getElementById("catFilter").value;
+  if (cat) list = list.filter(p => p.category_id === cat);
+  const s = document.getElementById("sortFilter").value;
+  if (s === "cheap") list = [...list].sort((a,b) => finalPrice(a) - finalPrice(b));
+  if (s === "exp") list = [...list].sort((a,b) => finalPrice(b) - finalPrice(a));
+  document.getElementById("countInfo").textContent = list.length + " منتج";
+  document.getElementById("grid").innerHTML = list.map(productCard).join("") || `<div class="empty" style="grid-column:1/-1">لا توجد منتجات مطابقة</div>`;
+}
+</script>
+</body></html>

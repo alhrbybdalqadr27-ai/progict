@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تفاصيل المنتج | هاي بي ستور</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<header class="site" id="siteHeader"></header>
+
+<section><div class="container" id="wrap">
+  <div class="skeleton" style="height:420px"></div>
+</div></section>
+<div class="lightbox" id="lightbox" onclick="this.style.display='none'"><img id="lightboxImg"></div>
+<footer id="siteFooter"></footer>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+let P = null, selColor = null, selSize = null, qty = 1;
+document.addEventListener("DOMContentLoaded", async () => {
+  const id = new URLSearchParams(location.search).get("id");
+  const { data: p, error } = await supa.from("products").select("*, categories(name)").eq("id", id).single();
+  if (error || !p) { document.getElementById("wrap").innerHTML = `<div class="empty">المنتج غير موجود</div>`; return; }
+  P = p;
+  document.title = p.name + " | هاي بي ستور";
+  const imgs = p.images?.length ? p.images : [];
+  document.getElementById("wrap").innerHTML = `
+  <div class="pd-grid">
+    <div>
+      <div class="pd-main" onclick="zoom()"><img id="mainImg" src="${imgs[0] || ""}" alt="${esc(p.name)}"></div>
+      <div class="pd-thumbs">${imgs.map((u,i) => `<img src="${u}" class="${i===0?'active':''}" onclick="setImg('${u}',this)">`).join("")}</div>
+    </div>
+    <div>
+      <span class="p-cat">${p.categories?.name || ""}</span>
+      <h1 style="margin:.4rem 0">${esc(p.name)}</h1>
+      <div class="p-price" style="font-size:1.5rem">${fmt(finalPrice(p))} ${p.sale_price != null ? `<span class="old">${fmt(p.price)}</span> <span class="badge">وفّر ${discountPct(p)}%</span>` : ""}</div>
+      <p style="color:var(--muted);margin:1rem 0">${esc(p.description)}</p>
+      ${p.colors?.length ? `<div class="opt-group"><h4>اللون:</h4><div class="chips" id="colorChips">${p.colors.map(c => `<button type="button" class="chip" onclick="pick(this,'color')">${esc(c)}</button>`).join("")}</div></div>` : ""}
+      ${p.sizes?.length ? `<div class="opt-group"><h4>المقاس:</h4><div class="chips" id="sizeChips">${p.sizes.map(s => `<button type="button" class="chip" onclick="pick(this,'size')">${esc(s)}</button>`).join("")}</div></div>` : ""}
+      <div class="opt-group"><h4>الكمية:</h4>
+        <div class="qty"><button onclick="chgQty(-1)">−</button><span id="qtyVal" style="font-weight:800;min-width:30px;text-align:center">1</span><button onclick="chgQty(1)">+</button></div>
+      </div>
+      <p class="${p.stock > 0 ? 'stock-ok' : 'stock-no'}">${p.stock > 0 ? "✔ متوفر في المخزون (" + p.stock + " قطعة)" : "✖ نفدت الكمية"}</p>
+      <button class="btn btn-primary" style="width:100%;margin-top:1rem" ${p.stock<=0?'disabled style="opacity:.5;width:100%;margin-top:1rem"':''} onclick="doAdd()">🛒 أضف إلى السلة</button>
+      <a class="btn" data-whatsapp-link target="_blank" style="width:100%;margin-top:.6rem;text-align:center">استفسر عبر واتساب</a>
+    </div>
+  </div>`;
+  applySettings();
+});
+function setImg(u, el) { document.getElementById("mainImg").src = u; document.querySelectorAll(".pd-thumbs img").forEach(i => i.classList.remove("active")); el.classList.add("active"); }
+function zoom() { const l = document.getElementById("lightbox"); document.getElementById("lightboxImg").src = document.getElementById("mainImg").src; l.style.display = "flex"; }
+function pick(el, type) { el.parentElement.querySelectorAll(".chip").forEach(c => c.classList.remove("active")); el.classList.add("active"); if (type === "color") selColor = el.textContent; else selSize = el.textContent; }
+function chgQty(d) { qty = Math.max(1, Math.min(10, qty + d)); document.getElementById("qtyVal").textContent = qty; }
+async function doAdd() {
+  if (!P) return;
+  addToCart({ id: P.id, name: P.name, price: finalPrice(P), img: P.images?.[0] || "", color: selColor, size: selSize, qty });
+}
+</script>
+</body></html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تواصل معنا | هاي بي ستور</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<header class="site" id="siteHeader"></header>
+
+<div class="page-hero"><div class="container"><h1>تواصل معنا 📞</h1><p>يسعدنا خدمتك في أي وقت</p></div></div>
+<section><div class="container"><div class="content-card" style="max-width:700px;margin:auto;display:grid;gap:1rem">
+  <p><strong>الهاتف / واتساب:</strong> <a data-whatsapp-link href="#" target="_blank" style="color:var(--primary);font-weight:700"><span data-phone></span></a></p>
+  <p><strong>العنوان:</strong> <span id="addr"></span></p>
+  <p id="emailRow" style="display:none"><strong>البريد الإلكتروني:</strong> <span id="emailVal"></span></p>
+  <div id="socials" style="display:flex;gap:.8rem;flex-wrap:wrap"></div>
+  <a class="btn" data-whatsapp-link target="_blank" style="text-align:center">💬 راسلنا الآن على واتساب</a>
+</div></div></section>
+<footer id="siteFooter"></footer>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("addr").textContent = SETTINGS.address || "اليمن";
+  if (SETTINGS.email) { emailRow.style.display = "block"; emailVal.textContent = SETTINGS.email; }
+  const s = [["facebook","فيسبوك"],["instagram","إنستغرام"],["tiktok","تيك توك"],["twitter","إكس"]];
+  socials.innerHTML = s.filter(([k]) => SETTINGS[k]).map(([k,l]) =>
+    `<a href="${SETTINGS[k]}" target="_blank" class="chip active" style="background:var(--primary)">${l}</a>`).join("");
+});
+</script>
+</body></html>

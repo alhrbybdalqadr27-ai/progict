@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>هاي بي ستور - تسوق كل ما تحتاجه في مكان واحد | هاي بي ستور</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<header class="site" id="siteHeader"></header>
+
+<section class="hero">
+  <div class="container">
+    <div>
+      <h1>أهلًا بك في <span data-store-name>هاي بي ستور</span> 👋</h1>
+      <p data-store-desc></p>
+      <a class="btn" href="shop.html">تسوق الآن</a>
+      <a class="btn btn-outline" href="#offers" style="margin-inline-start:.6rem">شاهد العروض</a>
+    </div>
+    <div class="hero-card">
+      <div style="font-size:4rem">🛍️</div>
+      <h3>توصيل سريع داخل اليمن</h3>
+      <p style="opacity:.85">اطلب عبر واتساب وادفع عند الاستلام</p>
+    </div>
+  </div>
+</section>
+
+<section id="cats">
+  <div class="container">
+    <div class="sec-title"><h2>تسوق حسب التصنيف</h2><a href="shop.html" style="color:var(--primary);font-weight:700">عرض الكل ←</a></div>
+    <div class="cats-grid" id="catsGrid"><div class="skeleton" style="height:140px"></div><div class="skeleton" style="height:140px"></div><div class="skeleton" style="height:140px"></div><div class="skeleton" style="height:140px"></div></div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <div class="sec-title"><h2>الأكثر مبيعًا 🔥</h2><a href="shop.html" style="color:var(--primary);font-weight:700">عرض الكل ←</a></div>
+    <div class="products-grid" id="featuredGrid"></div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <div class="sec-title"><h2>أحدث المنتجات ✨</h2><a href="shop.html" style="color:var(--primary);font-weight:700">عرض الكل ←</a></div>
+    <div class="products-grid" id="newGrid"></div>
+  </div>
+</section>
+
+<section id="offers" style="background:#fff;border-radius:40px 40px 0 0">
+  <div class="container">
+    <div class="sec-title"><h2>عروض وخصومات 🏷️</h2><a href="shop.html?sale=1" style="color:var(--primary);font-weight:700">جميع العروض ←</a></div>
+    <div class="products-grid" id="saleGrid"></div>
+  </div>
+</section>
+
+<footer id="siteFooter"></footer>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const cats = await fetchCategories();
+  const icons = {clothes:"👕",phones:"📱",shoes:"👟",bags:"👜",accessories:"⌚",home:"🏠",other:"🎁"};
+  document.getElementById("catsGrid").innerHTML = cats.map(c => `
+    <a class="cat-card" href="shop.html?cat=${c.id}">
+      <div class="ico">${icons[c.slug] || "🛍️"}</div>
+      <div style="font-weight:700">${esc(c.name)}</div>
+    </a>`).join("") || `<div class="empty">لا توجد تصنيفات بعد</div>`;
+  document.getElementById("featuredGrid").innerHTML = (await fetchProducts({featured:true, limit:8})).map(productCard).join("");
+  document.getElementById("newGrid").innerHTML = (await fetchProducts({new:true, limit:8})).map(productCard).join("");
+  document.getElementById("saleGrid").innerHTML = (await fetchProducts({onSale:true, limit:8})).map(productCard).join("");
+});
+</script>
+</body></html>

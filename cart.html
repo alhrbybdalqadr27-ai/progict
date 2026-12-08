@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سلة المشتريات | هاي بي ستور</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<header class="site" id="siteHeader"></header>
+
+<div class="page-hero"><div class="container"><h1>🛒 سلة المشتريات</h1><p>راجع طلبك ثم أكمل بيانات التوصيل</p></div></div>
+<section><div class="container" id="wrap"></div></section>
+<footer id="siteFooter"></footer>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", render);
+function render() {
+  const cart = getCart();
+  const wrap = document.getElementById("wrap");
+  if (!cart.length) { wrap.innerHTML = `<div class="empty"><div style="font-size:3rem">🛒</div><h3>سلتك فارغة</h3><a class="btn btn-primary" href="shop.html" style="margin-top:1rem;display:inline-block">ابدأ التسوق</a></div>`; return; }
+  const total = cart.reduce((s,i) => s + i.price * i.qty, 0);
+  wrap.innerHTML = `
+  <div class="cart-wrap">
+    <div>${cart.map((i,idx) => `
+      <div class="cart-item">
+        <img src="${i.img}" alt="">
+        <div>
+          <strong>${esc(i.name)}</strong>
+          <div style="color:var(--muted);font-size:.88rem">${i.color ? "اللون: " + esc(i.color) : ""} ${i.size ? " | المقاس: " + esc(i.size) : ""}</div>
+          <div class="qty" style="margin-top:.4rem">
+            <button onclick="chg(${idx},-1)">−</button><span style="font-weight:700">${i.qty}</span><button onclick="chg(${idx},1)">+</button>
+          </div>
+        </div>
+        <div style="text-align:left">
+          <div style="font-weight:800;color:var(--primary)">${fmt(i.price * i.qty)}</div>
+          <button onclick="rm(${idx})" style="color:var(--danger);background:none;font-size:.85rem;margin-top:.5rem">🗑 إزالة</button>
+        </div>
+      </div>`).join("")}
+    </div>
+    <div class="summary">
+      <h3 style="margin-bottom:1rem">إتمام الطلب</h3>
+      <form id="orderForm">
+        <label>الاسم الكامل *</label><input name="name" required maxlength="100">
+        <label style="margin-top:.7rem">رقم الهاتف *</label><input name="phone" required maxlength="30" placeholder="مثال: 781240044">
+        <label style="margin-top:.7rem">المحافظة / المدينة</label><input name="city" maxlength="100">
+        <label style="margin-top:.7rem">العنوان بالتفصيل *</label><input name="address" required maxlength="300">
+        <label style="margin-top:.7rem">ملاحظات</label><textarea name="notes" rows="2" maxlength="500"></textarea>
+        <div class="row" style="margin-top:1rem"><span>الإجمالي</span><span class="total">${fmt(total)}</span></div>
+        <button class="btn" style="width:100%;margin-top:1rem" id="submitBtn">✅ تأكيد الطلب عبر واتساب</button>
+        <p style="font-size:.8rem;color:var(--muted);margin-top:.6rem;text-align:center">سيُحفظ طلبك في المتجر أولًا، ثم يُفتح واتساب لإرسال نسخة منه.</p>
+      </form>
+    </div>
+  </div>`;
+  document.getElementById("orderForm").onsubmit = submitOrder;
+}
+function chg(i, d) { const c = getCart(); c[i].qty = Math.max(1, Math.min(10, c[i].qty + d)); saveCart(c); render(); }
+function rm(i) { const c = getCart(); c.splice(i, 1); saveCart(c); render(); }
+async function submitOrder(e) {
+  e.preventDefault();
+  const btn = document.getElementById("submitBtn");
+  const cart = getCart();
+  const f = new FormData(e.target);
+  const customer = Object.fromEntries(f.entries());
+  btn.disabled = true; btn.textContent = "جارٍ حفظ الطلب...";
+  try {
+    // 1) حفظ الطلب في قاعدة البيانات أولًا (مستقل عن واتساب)
+    const res = await placeOrder(customer, cart.map(i => ({
+      product_id: i.id, quantity: i.qty, color: i.color || "", size: i.size || "",
+    })));
+    // 2) فتح واتساب برسالة جاهزة
+    const wa = (SETTINGS.whatsapp || FALLBACK_WHATSAPP).replace(/\D/g, "");
+    const msg = buildWhatsAppMsg(res.order_id, customer, cart, res.total);
+    window.open("https://wa.me/" + wa + "?text=" + encodeURIComponent(msg), "_blank");
+    localStorage.removeItem("hib_cart"); updateCartCount();
+    document.getElementById("wrap").innerHTML = `<div class="content-card" style="text-align:center;max-width:560px;margin:auto">
+      <div style="font-size:3.5rem">🎉</div><h2>تم استلام طلبك بنجاح!</h2>
+      <p style="margin:.8rem 0">رقم الطلب: <strong style="color:var(--primary)">${res.order_id.slice(0,8)}</strong></p>
+      <p style="color:var(--muted)">أكمل الإرسال في واتساب إن لم يُفتح تلقائيًا، وسنتواصل معك قريبًا لتأكيد التوصيل.</p>
+      <a class="btn btn-primary" href="shop.html" style="margin-top:1.2rem;display:inline-block">متابعة التسوق</a></div>`;
+  } catch (err) {
+    btn.disabled = false; btn.textContent = "✅ تأكيد الطلب عبر واتساب";
+    toast("تعذر حفظ الطلب: " + err.message);
+  }
+}
+</script>
+</body></html>
