@@ -5,8 +5,8 @@
 // 3) مفتاح anon آمن للعرض العام لأن سياسات RLS تمنع أي تعديل من الزوار
 //    (لا تضع أبدًا مفتاح service_role هنا — يبقى سرًا في الخادم فقط)
 // =============================================================
-const SUPABASE_URL = "https://kicktfpfvlxcfvgyzcpi.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_ABg_xckbsQvdYKoqbNbGRQ_AWRgaiEd";
+const SUPABASE_URL = "https://rfoakmmlvupxheygwcea.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_VB0lxUyOrId1oJ6JOSI2HA_3JCo2XFp";
 
 const supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
