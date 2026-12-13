@@ -505,7 +505,21 @@ async function changePassword() {
   }
 }
 
-const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  async function enterDash(session) {
+  document.getElementById("loginView").style.display = "none";
+  document.getElementById("dashView").style.display = "grid";
+
+  await loadSettingsAdmin();
+  fillSettingsForm();
+
+  await Promise.all([
+    loadStats(),
+    loadProducts(),
+    loadCats()
+  ]);
+}
 checkSession();
 </script>
 </body></html>
