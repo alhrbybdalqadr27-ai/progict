@@ -201,41 +201,10 @@
 <script src="js/config.js"></script>
 <script>
 /* ==================== الدخول المحمي عبر Edge Function ==================== */
-const EDGE_URL = SUPABASE_URL.replace(".supabase.co", ".functions.supabase.co") + "/login";
+
 let lockTimer = null;
 
-async function checkSession() {
-  const { data: { session } } = await supa.auth.getSession();
-  if (session) return enterDash(session);
-  document.getElementById("loginView").style.display = "block";
-}
-document.getElementById("loginForm").onsubmit = async (e) => {
-  e.preventDefault();
-  const btn = document.getElementById("loginBtn");
-  const err = document.getElementById("loginErr");
-  err.textContent = ""; hideLock();
-  btn.disabled = true; btn.textContent = "جارٍ التحقق...";
-  try {
-    const f = new FormData(e.target);
-    const res = await fetch(EDGE_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: f.get("email"), password: f.get("password") }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      if (data.retry_after_seconds) showLock(data.retry_after_seconds);
-      else err.textContent = data.error || "فشل تسجيل الدخول";
-      return;
-    }
-    await supa.auth.setSession(data.session);
-    enterDash(data.session);
-  } catch {
-    err.textContent = "تعذر الاتصال بالخادم، حاول مجددًا";
-  } finally {
-    btn.disabled = false; btn.textContent = "دخول";
-  }
-};
+
 function showLock(sec) {
   const el = document.getElementById("lockMsg");
   el.style.display = "block";
@@ -252,13 +221,70 @@ async function logout() { await supa.auth.signOut(); location.reload(); }
 const cur = () => SETTINGS.currency || "ر.ي";
 let CATS = [], pendingImages = [], existingImages = [];
 
-async function enterDash() {
-  document.getElementById("loginView").style.display = "none";
-  document.getElementById("dashView").style.display = "grid";
-  await loadSettingsAdmin();
-  fillSettingsForm();
-  loadStats(); loadProducts(); loadCats(); loadOrders();
+async function checkSession() {
+  const { data: { session } } = await supa.auth.getSession();
+
+  if (session) {
+    const { data } = await supa
+      .from("admin_users")
+      .select("user_id")
+      .eq("user_id", session.user.id)
+      .maybeSingle();
+
+    if (data) return enterDash(session);
+
+    await supa.auth.signOut();
+  }
+
+  document.getElementById("loginView").style.display = "block";
 }
+
+document.getElementById("loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+
+  const btn = document.getElementById("loginBtn");
+  const err = document.getElementById("loginErr");
+
+  err.textContent = "";
+  hideLock();
+
+  btn.disabled = true;
+  btn.textContent = "جارٍ التحقق...";
+
+  try {
+    const f = new FormData(e.target);
+
+    const { data, error } = await supa.auth.signInWithPassword({
+      email: f.get("email"),
+      password: f.get("password")
+    });
+
+    if (error) {
+      err.textContent = "البريد الإلكتروني أو كلمة المرور غير صحيحة";
+      return;
+    }
+
+    const { data: admin, error: adminError } = await supa
+      .from("admin_users")
+      .select("user_id")
+      .eq("user_id", data.user.id)
+      .maybeSingle();
+
+    if (adminError || !admin) {
+      await supa.auth.signOut();
+      err.textContent = "هذا الحساب ليس لديه صلاحية الإدارة";
+      return;
+    }
+
+    enterDash(data.session);
+
+  } catch (error) {
+    err.textContent = "تعذر الاتصال، حاول مجددًا";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "دخول";
+  }
+};
 
 function showTab(name, el) {
   document.querySelectorAll(".tab-panel").forEach(p => p.style.display = "none");
