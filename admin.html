@@ -264,11 +264,17 @@ document.getElementById("loginForm").onsubmit = async (e) => {
       return;
     }
 
-    const { data: admin, error: adminError } = await supa
-      .from("admin_users")
-      .select("user_id")
-      .eq("user_id", data.user.id)
-      .maybeSingle();
+  const { data: admin, error: adminError } = await supa
+  .from("admin_users")
+  .select("user_id")
+  .eq("user_id", data.user.id)
+  .maybeSingle();
+
+console.log("Admin check:", {
+  admin,
+  adminError,
+  userId: data.user.id
+});
 
     if (adminError || !admin) {
       await supa.auth.signOut();
