@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>المنتجات | هاي بي ستور</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <header class="site" id="siteHeader"></header>
 
-<div class="page-hero"><div class="container"><h1>جميع المنتجات 🛍️</h1><p>تصفح تشكيلتنا الكاملة</p></div></div>
+<div class="page-hero"><div class="container"><h1 id="pageTitle">جميع المنتجات 🛍️</h1><p>تصفح تشكيلتنا الكاملة</p></div></div>
 <section><div class="container">
   <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1.5rem;align-items:center">
     <select id="catFilter" style="width:auto"><option value="">كل التصنيفات</option></select>
@@ -24,26 +24,39 @@
   <div class="products-grid" id="grid"></div>
 </div></section>
 <footer id="siteFooter"></footer>
-<script src="js/config.js"></script>
-<script src="js/main.js"></script>
+<script src="config.js"></script>
+<script src="main.js"></script>
 <script>
 let ALL = [];
+let CATEGORIES = [];
+
 document.addEventListener("DOMContentLoaded", async () => {
   const params = new URLSearchParams(location.search);
-  const cats = await fetchCategories();
+  CATEGORIES = await fetchCategories();
   const sel = document.getElementById("catFilter");
-  cats.forEach(c => sel.insertAdjacentHTML("beforeend", `<option value="${c.id}">${esc(c.name)}</option>`));
+  CATEGORIES.forEach(c => sel.insertAdjacentHTML("beforeend", `<option value="${c.id}">${esc(c.name)}</option>`));
   if (params.get("cat")) sel.value = params.get("cat");
   ALL = await fetchProducts({search: params.get("q") || undefined, onSale: params.get("sale") ? true : undefined});
-  if (params.get("q")) document.querySelector(".searchbox input").value = params.get("q");
+  const qInput = document.querySelector(".searchbox input");
+  if (params.get("q") && qInput) qInput.value = params.get("q");
   render();
   sel.onchange = render;
   document.getElementById("sortFilter").onchange = render;
 });
+
 function render() {
   let list = ALL;
   const cat = document.getElementById("catFilter").value;
-  if (cat) list = list.filter(p => p.category_id === cat);
+  const titleEl = document.getElementById("pageTitle");
+
+  if (cat) {
+    list = list.filter(p => p.category_id === cat);
+    const matchedCat = CATEGORIES.find(c => String(c.id) === String(cat));
+    titleEl.textContent = matchedCat ? matchedCat.name : "منتجات التصنيف";
+  } else {
+    titleEl.textContent = "جميع المنتجات 🛍️";
+  }
+
   const s = document.getElementById("sortFilter").value;
   if (s === "cheap") list = [...list].sort((a,b) => finalPrice(a) - finalPrice(b));
   if (s === "exp") list = [...list].sort((a,b) => finalPrice(b) - finalPrice(a));
