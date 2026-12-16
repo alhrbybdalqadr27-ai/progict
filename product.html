@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>تفاصيل المنتج | هاي بي ستور</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -15,15 +15,17 @@
 </div></section>
 <div class="lightbox" id="lightbox" onclick="this.style.display='none'"><img id="lightboxImg"></div>
 <footer id="siteFooter"></footer>
-<script src="js/config.js"></script>
-<script src="js/main.js"></script>
+<script src="config.js"></script>
+<script src="main.js"></script>
 <script>
-let P = null, selColor = null, selSize = null, qty = 1;
+let P = null, selColor = "", selSize = "", qty = 1;
 document.addEventListener("DOMContentLoaded", async () => {
   const id = new URLSearchParams(location.search).get("id");
   const { data: p, error } = await supa.from("products").select("*, categories(name)").eq("id", id).single();
   if (error || !p) { document.getElementById("wrap").innerHTML = `<div class="empty">المنتج غير موجود</div>`; return; }
   P = p;
+  selColor = Array.isArray(p.colors) && p.colors.length ? String(p.colors[0]).trim() : "";
+  selSize = Array.isArray(p.sizes) && p.sizes.length ? String(p.sizes[0]).trim() : "";
   document.title = p.name + " | هاي بي ستور";
   const imgs = p.images?.length ? p.images : [];
   document.getElementById("wrap").innerHTML = `
@@ -37,8 +39,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       <h1 style="margin:.4rem 0">${esc(p.name)}</h1>
       <div class="p-price" style="font-size:1.5rem">${fmt(finalPrice(p))} ${p.sale_price != null ? `<span class="old">${fmt(p.price)}</span> <span class="badge">وفّر ${discountPct(p)}%</span>` : ""}</div>
       <p style="color:var(--muted);margin:1rem 0">${esc(p.description)}</p>
-      ${p.colors?.length ? `<div class="opt-group"><h4>اللون:</h4><div class="chips" id="colorChips">${p.colors.map(c => `<button type="button" class="chip" onclick="pick(this,'color')">${esc(c)}</button>`).join("")}</div></div>` : ""}
-      ${p.sizes?.length ? `<div class="opt-group"><h4>المقاس:</h4><div class="chips" id="sizeChips">${p.sizes.map(s => `<button type="button" class="chip" onclick="pick(this,'size')">${esc(s)}</button>`).join("")}</div></div>` : ""}
+      ${p.colors?.length ? `<div class="opt-group"><h4>اللون:</h4><div class="chips" id="colorChips">${p.colors.map((c,idx) => `<button type="button" class="chip ${idx===0?'active':''}" onclick="pick(this,'color')">${esc(c)}</button>`).join("")}</div></div>` : ""}
+      ${p.sizes?.length ? `<div class="opt-group"><h4>المقاس:</h4><div class="chips" id="sizeChips">${p.sizes.map((s,idx) => `<button type="button" class="chip ${idx===0?'active':''}" onclick="pick(this,'size')">${esc(s)}</button>`).join("")}</div></div>` : ""}
       <div class="opt-group"><h4>الكمية:</h4>
         <div class="qty"><button onclick="chgQty(-1)">−</button><span id="qtyVal" style="font-weight:800;min-width:30px;text-align:center">1</span><button onclick="chgQty(1)">+</button></div>
       </div>
@@ -51,11 +53,27 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 function setImg(u, el) { document.getElementById("mainImg").src = u; document.querySelectorAll(".pd-thumbs img").forEach(i => i.classList.remove("active")); el.classList.add("active"); }
 function zoom() { const l = document.getElementById("lightbox"); document.getElementById("lightboxImg").src = document.getElementById("mainImg").src; l.style.display = "flex"; }
-function pick(el, type) { el.parentElement.querySelectorAll(".chip").forEach(c => c.classList.remove("active")); el.classList.add("active"); if (type === "color") selColor = el.textContent; else selSize = el.textContent; }
+function pick(el, type) {
+  el.parentElement.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+  el.classList.add("active");
+  const val = el.textContent.trim();
+  if (type === "color") selColor = val;
+  else selSize = val;
+}
 function chgQty(d) { qty = Math.max(1, Math.min(10, qty + d)); document.getElementById("qtyVal").textContent = qty; }
 async function doAdd() {
   if (!P) return;
-  addToCart({ id: P.id, name: P.name, price: finalPrice(P), img: P.images?.[0] || "", color: selColor, size: selSize, qty });
+  if (Array.isArray(P.colors) && P.colors.length && !selColor) return toast("اختر اللون أولًا");
+  if (Array.isArray(P.sizes) && P.sizes.length && !selSize) return toast("اختر المقاس أولًا");
+  addToCart({
+    id: P.id,
+    name: P.name,
+    price: finalPrice(P),
+    img: P.images?.[0] || "",
+    color: selColor || "",
+    size: selSize || "",
+    qty
+  });
 }
 </script>
 </body></html>
