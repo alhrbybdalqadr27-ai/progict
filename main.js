@@ -74,7 +74,6 @@ async function fetchCategories() {
 function productCard(p) {
   const img = (p.images && p.images[0]) || "";
   const disc = discountPct(p);
-  const hasOptions = (Array.isArray(p.colors) && p.colors.length > 0) || (Array.isArray(p.sizes) && p.sizes.length > 0);
   return `
   <div class="p-card">
     <a href="product.html?id=${p.id}">
@@ -87,10 +86,7 @@ function productCard(p) {
       <span class="p-cat">${p.categories?.name || ""}</span>
       <a href="product.html?id=${p.id}"><div class="p-name">${esc(p.name)}</div></a>
       <div class="p-price">${fmt(finalPrice(p))} ${p.sale_price != null ? `<span class="old">${fmt(p.price)}</span>` : ""}</div>
-      ${hasOptions 
-        ? `<a href="product.html?id=${p.id}" class="add-cart" style="display:block;text-align:center;text-decoration:none">اختر اللون والمقاس</a>`
-        : `<button class="add-cart" onclick="quickAdd('${p.id}')">أضف إلى السلة</button>`
-      }
+      <button class="add-cart" onclick="quickAdd('${p.id}')">أضف إلى السلة</button>
     </div>
   </div>`;
 }
@@ -100,14 +96,19 @@ async function quickAdd(id) {
   const { data: p } = await supa.from("products").select("*").eq("id", id).single();
   if (!p) return;
   if (p.stock <= 0) return toast("نفدت الكمية من هذا المنتج");
-  
-  // إذا كان المنتج يحتوي على ألوان أو مقاسات، يوجه لصفحة المنتج لاختيارها
-  if ((Array.isArray(p.colors) && p.colors.length > 0) || (Array.isArray(p.sizes) && p.sizes.length > 0)) {
-    location.href = "product.html?id=" + p.id;
-    return;
-  }
 
-  addToCart({ id: p.id, name: p.name, price: finalPrice(p), img: p.images?.[0] || "", qty: 1, color: "", size: "" });
+  const defaultColor = Array.isArray(p.colors) && p.colors.length ? String(p.colors[0]).trim() : (p.color || "");
+  const defaultSize = Array.isArray(p.sizes) && p.sizes.length ? String(p.sizes[0]).trim() : (p.size || "");
+
+  addToCart({
+    id: p.id,
+    name: p.name,
+    price: finalPrice(p),
+    img: p.images?.[0] || "",
+    qty: 1,
+    color: defaultColor,
+    size: defaultSize
+  });
 }
 
 // ---------- الهيكل المشترك (ترويسة + تذييل) ----------
